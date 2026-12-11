@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zancada Loca — atletismo ragdoll</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud" class="hidden">
+  <div id="topbar">
+    <div class="pill" id="hud-event">100 metros</div>
+    <div class="pill big" id="hud-time">0.00</div>
+    <div class="pill" id="hud-speed">0.0 km/h</div>
+    <div class="spacer"></div>
+    <div class="pill rec"><b>PB</b> <span id="hud-pb">—</span></div>
+    <div class="pill rec wr"><b>WR</b> <span id="hud-wr">—</span></div>
+  </div>
+  <div id="viewlabels"></div>
+  <div id="keyhint"></div>
+</div>
+<div id="banner"></div>
+<div id="screen"></div>
+<div id="wr" class="hidden">
+  <div class="rays"></div>
+  <div class="wr-box">
+    <div class="wr-small">¡¡NUEVO!!</div>
+    <div class="wr-title">RÉCORD MUNDIAL</div>
+    <div class="wr-value" id="wr-value"></div>
+    <div class="wr-name" id="wr-name"></div>
+    <div class="wr-prev" id="wr-prev"></div>
+  </div>
+</div>
+<div id="replaybar" class="hidden">
+  <button data-a="restart" title="Reiniciar">⏮</button>
+  <button data-a="back" title="Retroceder">⏪</button>
+  <button data-a="play" title="Reproducir/Pausa" id="rb-play">⏸</button>
+  <button data-a="fwd" title="Avanzar">⏩</button>
+  <button data-a="speed" id="rb-speed" title="Velocidad">x1</button>
+  <input type="range" id="rb-seek" min="0" max="1000" value="0">
+  <button data-a="exit" title="Salir">⏹</button>
+</div>
+<div id="flash"></div>
+<script src="dist/game.js"></script>
+</body>
+</html>

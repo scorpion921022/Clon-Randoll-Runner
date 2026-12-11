@@ -1,0 +1,13 @@
+# Blueprint de Render (https://render.com): Web Service de Node que sirve el juego
+# y hace de servidor de multijugador (WebSocket) en la misma URL.
+services:
+  - type: web
+    name: zancada-loca
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
