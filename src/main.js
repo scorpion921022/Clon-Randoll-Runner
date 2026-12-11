@@ -123,7 +123,7 @@ function titleScreen() {
     <div class="menu">
       <button class="btn gold" data-go="solo">🏃 Solitario</button>
       <button class="btn" data-go="local">👥 Multijugador local (2-4)</button>
-      <button class="btn" data-go="lan">🌐 Multijugador en red</button>
+      <button class="btn" data-go="lan">🌐 Multijugador online (salas)</button>
       <button class="btn" data-go="records">🏆 Récords</button>
       <button class="btn" data-go="replays">🎬 Repeticiones de récords</button>
       <button class="btn" data-go="controls">⌨️ Controles</button>
@@ -621,11 +621,12 @@ function podium() {
   setScreen(`<div class="panel" style="position:absolute;right:16px;top:16px;width:380px;max-height:80vh">
     <h2>🏆 Clasificación final</h2><table>${rows}</table>
     <div class="row end" style="margin-top:12px">
-      ${lan ? (app.net.isHost ? '<button class="btn gold" data-go="lobby">Volver a la sala</button>' : '<span class="note">El anfitrión decidirá…</span>') : '<button class="btn" data-go="again">Revancha</button><button class="btn gold" data-go="menu">Menú</button>'}
+      ${lan ? (app.net.isHost ? '<button class="btn gold" data-go="lobby">Volver a la sala</button>' : '<button class="btn red" data-go="leaveroom">Salir de la sala</button><span class="note">o espera al anfitrión…</span>') : '<button class="btn" data-go="again">Revancha</button><button class="btn gold" data-go="menu">Menú</button>'}
     </div></div>`);
   bindGo({
     menu: () => { arena.hidePodium(); app.match = null; app.runner = null; titleScreen(); },
     again: () => { arena.hidePodium(); startMatch({ mode: m.mode, events: m.events, comps: m.comps, attempts: m.attempts }); },
+    leaveroom: () => { arena.hidePodium(); app.match = null; app.runner = null; app.net.leaveRoom(); app.lanLobby = null; roomsScreen(); },
     lobby: () => { app.net.send({ t: 'end' }); app.net.relay({ t: 'lobby' }); arena.hidePodium(); app.match = null; app.runner = null; lanLobbyScreen(); },
   });
   app.onKey = null;
@@ -678,39 +679,87 @@ function updateHud() {
   }
 }
 
-// ================================================================= LAN
+// ================================================================= ONLINE (salas)
 function lanScreen() {
   if (location.protocol === 'file:') {
-    setScreen(`<div class="panel" style="width:640px"><h2>🌐 Multijugador en red</h2>
-      <p>Para jugar en red, un equipo hace de servidor (no necesita internet):</p>
-      <ol><li>Instala Node.js en ese equipo.</li><li>En la carpeta del juego ejecuta <kbd>npm start</kbd> (o <kbd>node server/server.js</kbd>).</li>
-      <li>En todos los equipos de la misma red abre la dirección que muestra la consola, por ejemplo <b>http://192.168.1.20:8080</b>, y entra aquí.</li></ol>
+    setScreen(`<div class="panel" style="width:660px"><h2>🌐 Multijugador online</h2>
+      <p>Para jugar en red hace falta el servidor del juego:</p>
+      <ul><li><b>Por internet</b>: despliega el repositorio en Render (ver README) y abrid todos esa URL.</li>
+      <li><b>En red local sin internet</b>: en un equipo ejecuta <kbd>npm start</kbd> y abrid en cada equipo la dirección que muestra la consola, por ejemplo <b>http://192.168.1.20:8080</b>.</li></ul>
       <p class="note">Has abierto el juego como archivo local, así que no hay servidor.</p>
       <div class="row end"><button class="btn red" data-go="back">Volver</button></div></div>`);
     bindGo({ back: titleScreen });
     return;
   }
-  setScreen(`<div class="panel" style="width:520px"><h2>🌐 Multijugador en red</h2>
-    <p class="note">Todos los jugadores abren esta misma dirección: <b>${esc(location.host)}</b>. El primero en entrar es el anfitrión y elige las pruebas.</p>
+  if (app.net) { roomsScreen(); return; }
+  setScreen(`<div class="panel" style="width:520px"><h2>🌐 Multijugador online</h2>
+    <p class="note">Elige tu nombre y color. Después podrás unirte a una sala pública o crear la tuya (pública o privada con contraseña).</p>
     <div class="row"><label>Nombre <input type="text" id="lan-name" maxlength="14" value="${esc(settings.lanName)}"></label>
     <label>Color <input type="color" id="lan-color" value="${settings.lanColor}"></label></div>
     <p class="note">Controles: <kbd>${keyLabel(KEYMAPS[0].left)}</kbd> <kbd>${keyLabel(KEYMAPS[0].right)}</kbd> piernas · <kbd>${keyLabel(KEYMAPS[0].lean)}</kbd> inclinarse</p>
     <p id="lan-err" class="err"></p>
-    <div class="row end"><button class="btn red" data-go="back">Volver</button><button class="btn gold" data-go="join">Entrar</button></div></div>`);
+    <div class="row end"><button class="btn red" data-go="back">Volver</button><button class="btn gold" data-go="join">Conectar</button></div></div>`);
   bindGo({
     back: titleScreen,
     join: async () => {
       settings.lanName = $('#lan-name').value.trim() || 'Jugador';
       settings.lanColor = $('#lan-color').value; saveSettings();
+      $('#lan-err').textContent = 'Conectando…';
       const net = new Net();
       try {
         await net.connect(settings.lanName, makeLook(settings.lanColor, 1));
       } catch (e) { $('#lan-err').textContent = e.message; return; }
       app.net = net;
       wireNet(net);
-      lanLobbyScreen();
+      roomsScreen();
     },
   });
+}
+
+function roomsScreen(err = '', askPassFor = null) {
+  app.mode = 'rooms';
+  hideHud();
+  if (!app.demo) startDemo();
+  const net = app.net;
+  const list = net.rooms || [];
+  setScreen(`<div class="panel" style="width:860px"><h2>🌐 Salas</h2>
+    <div class="row" style="justify-content:space-between"><span class="note">Conectado como <b>${esc(settings.lanName)}</b> · ${list.length} sala(s) pública(s)</span>
+      <button class="btn small" data-go="refresh">↻ Actualizar</button></div>
+    ${list.length ? `<table style="margin-top:8px"><tr><th></th><th>Sala</th><th>Anfitrión</th><th>Jugadores</th><th>Estado</th><th></th></tr>
+      ${list.map(r => `<tr><td>${r.locked ? '🔒' : '🌍'}</td><td><b>${esc(r.name)}</b> <span class="note">${r.code}</span></td><td>${esc(r.host)}</td><td>${r.players}/${r.max}</td>
+        <td>${r.inGame ? '<span class="note">En partida</span>' : r.players >= r.max ? '<span class="note">Llena</span>' : '<span style="color:#7dff9b">Esperando</span>'}</td>
+        <td><button class="btn small gold" data-go="join" data-code="${r.code}" data-locked="${r.locked ? 1 : 0}" ${r.inGame || r.players >= r.max ? 'disabled' : ''}>Entrar</button></td></tr>`).join('')}</table>`
+      : '<p>No hay salas públicas ahora mismo. ¡Crea la tuya!</p>'}
+    <div id="passbox" class="${askPassFor ? '' : 'hidden'}" style="margin-top:10px;background:rgba(255,210,63,.12);padding:10px;border-radius:10px">
+      🔒 Sala privada <b id="pass-code">${esc(askPassFor || '')}</b>: <input type="password" id="join-pass" maxlength="64" placeholder="Contraseña" autocomplete="off">
+      <button class="btn small gold" data-go="joinpass">Entrar</button></div>
+    <p id="room-err" class="err">${esc(err)}</p>
+    <div class="row" style="gap:20px;align-items:flex-start;margin-top:6px">
+      <div style="flex:1;min-width:300px"><h3>Crear sala</h3>
+        <div class="row"><input type="text" id="new-name" maxlength="24" placeholder="Nombre de la sala" value="${esc(settings.roomName || 'Sala de ' + settings.lanName)}"></div>
+        <div class="row" style="margin-top:6px"><input type="password" id="new-pass" maxlength="64" placeholder="Contraseña (vacío = pública)" autocomplete="new-password"></div>
+        <label class="row note" style="margin-top:6px"><input type="checkbox" id="new-hidden"> Ocultar de la lista (entrar solo con el código)</label>
+        <div class="row" style="margin-top:8px"><button class="btn gold" data-go="create">Crear sala</button></div></div>
+      <div style="flex:1;min-width:240px"><h3>Entrar con código</h3>
+        <div class="row"><input type="text" id="code" maxlength="8" placeholder="Código (p. ej. K7QX2)" style="text-transform:uppercase;width:150px">
+        <button class="btn" data-go="joincode">Entrar</button></div>
+        <p class="note">Para partidas privadas entre amigos: crea una sala con contraseña y pásales el código y la contraseña.</p></div>
+    </div>
+    <div class="row end"><button class="btn red" data-go="back">Desconectar</button></div></div>`);
+  if (askPassFor) setTimeout(() => $('#join-pass')?.focus(), 50);
+  const pending = { code: askPassFor };
+  bindGo({
+    refresh: () => net.listRooms(),
+    back: () => { net.close(); app.net = null; app.lanLobby = null; titleScreen(); },
+    create: () => {
+      settings.roomName = $('#new-name').value.trim(); saveSettings();
+      net.createRoom(settings.roomName || `Sala de ${settings.lanName}`, $('#new-pass').value, !$('#new-hidden').checked);
+    },
+    join: (b) => { if (b.dataset.locked === '1') roomsScreen('', b.dataset.code); else net.joinRoom(b.dataset.code, ''); },
+    joinpass: () => net.joinRoom(pending.code, $('#join-pass').value),
+    joincode: () => { const c = $('#code').value.trim().toUpperCase(); if (c) { pending.code = c; net.joinRoom(c, ''); } },
+  });
+  $('#join-pass')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') net.joinRoom(pending.code, $('#join-pass').value); });
 }
 
 function lanLobbyScreen() {
@@ -723,7 +772,9 @@ function lanLobbyScreen() {
   const cfg = L.config || { events: settings.events.slice(), ai: 2, difficulty: settings.difficulty, attempts: settings.attempts };
   if (host && !L.config) net.send({ t: 'config', config: cfg });
   const sel = cfg.events.slice();
-  setScreen(`<div class="panel" style="width:900px"><h2>🌐 Sala — ${L.players.length} jugador(es)</h2>
+  const R = L.room || net.room || {};
+  setScreen(`<div class="panel" style="width:900px"><h2>${R.locked ? '🔒' : '🌍'} ${esc(R.name || 'Sala')} <span class="note" style="font-size:16px">código <b style="color:#fff;letter-spacing:2px">${esc(R.code || '')}</b> · ${L.players.length}/8 jugadores</span></h2>
+    ${R.locked ? '<p class="note">Sala privada: para invitar a tus amigos, pásales el código y la contraseña.</p>' : ''}
     <div class="players">${L.players.map(p => `<div class="player"><span style="display:inline-block;width:16px;height:16px;border-radius:4px;background:${p.look?.jersey}"></span> <b>${esc(p.name)}</b> ${p.id === net.hostId ? '<span class="badge wr">ANFITRIÓN</span>' : ''} ${p.id === net.id ? '<span class="note">(tú)</span>' : ''}</div>`).join('')}</div>
     <h3>Configuración ${host ? '' : '<span class="note">(la elige el anfitrión)</span>'}</h3>
     <div class="row">
@@ -741,7 +792,7 @@ function lanLobbyScreen() {
   };
   if (host) { bindEvents(sel, push); screenEl.querySelectorAll('select').forEach(s => s.addEventListener('change', push)); }
   bindGo({
-    leave: () => { net.close(); app.net = null; app.lanLobby = null; titleScreen(); },
+    leave: () => { net.leaveRoom(); app.lanLobby = null; roomsScreen(); },
     start: () => {
       push();
       const c = { events: sel.slice(), ai: +$('#l-ai').value, difficulty: $('#l-d').value, attempts: +$('#l-att').value };
@@ -757,9 +808,13 @@ function lanLobbyScreen() {
 
 function wireNet(net) {
   net.on('lobby', (m) => { app.lanLobby = m; if (app.mode === 'lobby') lanLobbyScreen(); });
+  net.on('rooms', () => { if (app.mode === 'rooms' && !$('#passbox:not(.hidden)') && document.activeElement?.tagName !== 'INPUT') roomsScreen(); });
+  net.on('joined', () => { app.lanLobby = null; app.mode = 'lobby'; lanLobbyScreen(); });
+  net.on('roomError', (m) => { if (app.mode === 'rooms') roomsScreen(m.msg, m.needPass ? m.code : null); });
   net.on('close', () => { if (app.net === net) { app.net = null; app.match = null; app.runner = null; banner('Conexión perdida con el servidor', 'warn', 3); titleScreen(); } });
   net.on('left', (m) => {
     if (!app.match) return;
+    app.match.comps.forEach(cc => { if (cc.owner === m.id) cc.gone = true; });
     const c = app.match.comps.find(cc => cc.owner === m.id && !cc.isAI);
     if (c) banner(`${c.name} se ha desconectado`, 'warn', 2.5);
   });

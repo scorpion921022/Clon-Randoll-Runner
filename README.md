@@ -18,7 +18,12 @@ Preajuste **Octatlón**: las 8 pruebas seguidas, con puntos por marca.
 
 - **Solitario**: contra rivales controlados por la máquina (Fácil, Medio, Difícil, Experto).
 - **Multijugador local**: hasta **4 jugadores en un mismo teclado** (o con mandos), con pantalla dividida en las carreras.
-- **Multijugador en red**: cada jugador en su equipo, a través del servidor incluido (red local o Render).
+- **Multijugador online con salas**: cada jugador en su equipo, a través del servidor incluido (Render o red local).
+  - Lista de **salas públicas**: cualquiera puede entrar y jugar.
+  - **Salas privadas con contraseña** para partidas entre amigos: el servidor solo guarda un hash
+    (scrypt con sal), limita los intentos fallidos y la sala puede **ocultarse de la lista**
+    (se entra con su código de 5 letras). En Render la conexión va cifrada (HTTPS / `wss://`).
+  - Cada sala tiene su anfitrión, que elige las pruebas, los rivales IA y los intentos. Hasta 8 jugadores por sala.
 - Carreras: todos a la vez, en un máximo de 8 calles (las libres se rellenan con IA si quieres).
   Saltos: **por turnos**, de 1 a 3 intentos.
 - **Récords**: récord mundial y mejores marcas personales de cada prueba, guardados en el navegador.
@@ -52,7 +57,8 @@ El repositorio incluye `render.yaml`:
 
 1. En [Render](https://render.com) → **New → Blueprint** y elige este repositorio (o **New → Web Service** con
    *Build command* `npm ci && npm run build` y *Start command* `npm start`).
-2. Abre la URL que te da Render. El multijugador en red usa esa misma URL (WebSocket `wss://`).
+2. Abre la URL que te da Render y pásala a quien quieras: en **Multijugador online** verán las salas públicas
+   o podrán entrar en la tuya con el código (y la contraseña, si es privada).
 
 > En el plan gratuito el servicio se duerme tras un rato sin uso; la primera carga puede tardar unos segundos.
 
@@ -65,7 +71,7 @@ npm start
 ```
 
 Abre `http://localhost:8080`. Para jugar en red, los demás equipos de la misma wifi abren la dirección
-`http://IP-DEL-SERVIDOR:8080` que muestra la consola y entran en **Multijugador en red**.
+`http://IP-DEL-SERVIDOR:8080` que muestra la consola y entran en **Multijugador online**.
 
 Para solitario y multijugador local también puedes abrir `index.html` directamente (ya incluye `dist/game.js` compilado).
 
@@ -74,5 +80,5 @@ Para solitario y multijugador local también puedes abrir `index.html` directame
 - `src/physics/`: modelo físico plano del atleta (piernas con muelles, torso como péndulo invertido) y ragdoll Verlet.
 - `src/game/`: pruebas, IA, carreras y saltos por turnos.
 - `src/render/`: estadio, atletas, efectos y podio (Three.js).
-- `server/server.js`: servidor HTTP + WebSocket sin dependencias.
+- `server/server.js`: servidor HTTP + WebSocket sin dependencias, con salas (públicas, privadas y ocultas).
 - `npm run dev`: recompila al guardar. `npm run sim`: simula las pruebas con la IA sin gráficos (para ajustar la física).

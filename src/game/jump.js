@@ -72,13 +72,15 @@ export class JumpRunner {
         }
       } else if (this.remoteResult !== null) {
         this.finishAttempt(this.remoteResult.value, this.remoteResult.reason);
+      } else if (this.comps[k].gone && this.timer > 0.5) {
+        this.finishAttempt(null, 'fail'); // jugador desconectado
       }
     } else if (this.state === 'result') {
       if (local && a.mode !== 'ragdoll') { this.acc += dt; while (this.acc >= DT) { this.acc -= DT; a.step({ left: false, right: false, lean: false }); } }
       else if (local) { this.acc += dt; while (this.acc >= DT) { this.acc -= DT; a.step({}); } }
       if (this.timer > 3.0) this.next();
     }
-    this.recorder.sample(this.t, [this.pose()], null);
+    if (!this.done) this.recorder.sample(this.t, [this.pose()], null);
   }
 
   onEvent(e) {

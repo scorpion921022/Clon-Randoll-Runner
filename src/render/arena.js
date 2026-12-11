@@ -163,8 +163,9 @@ export class Arena {
     r.setViewport(0, 0, this.w, this.h);
     cam.aspect = this.w / this.h; cam.fov = 40;
     const sway = Math.sin(t * 0.3) * 0.8;
-    cam.position.set(this.podiumX + sway, 2.3, 3.6);
-    cam.lookAt(this.podiumX, 1.3, -4);
+    const off = this.w > 900 ? 1.6 : 0;
+    cam.position.set(this.podiumX + off + sway, 2.3, 3.6);
+    cam.lookAt(this.podiumX + off, 1.3, -4);
     cam.updateProjectionMatrix();
     this.sun.position.set(this.podiumX + 6, 16, 10); this.sun.target.position.set(this.podiumX, 0, -4);
     r.render(this.scene, cam);
