@@ -1,0 +1,31 @@
+{
+  "name": "zancada-loca",
+  "version": "1.0.0",
+  "description": "Zancada Loca: juego de atletismo ragdoll en el navegador (Three.js), solo, multijugador local y en red.",
+  "main": "server/server.js",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=iife --outfile=dist/game.js --minify",
+    "dev": "esbuild src/main.js --bundle --format=iife --outfile=dist/game.js --watch",
+    "start": "node server/server.js",
+    "sim": "node tools/sim.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/scorpion921022/Clon-Randoll-Runner.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/scorpion921022/Clon-Randoll-Runner/issues"
+  },
+  "homepage": "https://github.com/scorpion921022/Clon-Randoll-Runner#readme",
+  "dependencies": {
+    "three": "^0.170.0",
+    "esbuild": "^0.28.2"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  }
+}
